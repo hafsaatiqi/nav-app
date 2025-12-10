@@ -1,0 +1,25 @@
+name: ee_building_navigator
+description: EE Building Navigator - pathfinding + QR based positioning
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ">=2.18.0 <3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.0.5
+  mobile_scanner: ^3.0.0
+
+
+  # Add more if you later want maps, AR, etc.
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/map.json
