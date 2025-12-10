@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/path_step.dart';
 import '../services/map_service.dart';
 import '../services/pathfinder.dart';
 import '../services/qr_service.dart';
@@ -16,7 +17,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String? currentNodeId;
   String? destinationNodeId;
-  List<String> currentPath = [];
+  List<PathStep> currentPath = [];
   bool mapLoaded = false;
 
   late MapService mapService;
@@ -63,8 +64,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openInstructions() async {
-    _computePath();
-    if (currentPath.isEmpty) {
+    if (currentNodeId == null || destinationNodeId == null) return;
+
+    final path = pathfinder.findPath(currentNodeId!, destinationNodeId!);
+    if (path.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No path found')),
       );
@@ -74,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final start = await showDialog<bool>(
       context: context,
       builder: (_) => InstructionsDialog(
-        path: currentPath,
+        path: path,
         mapService: mapService,
       ),
     );
@@ -108,6 +111,25 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     });
+
+    // --- Calculate map aspect ratio from data ---
+    double minX = 0, minY = 0, maxX = 1, maxY = 1;
+    if (nodes.isNotEmpty) {
+      minX = double.infinity;
+      minY = double.infinity;
+      maxX = -double.infinity;
+      maxY = -double.infinity;
+      for (final n in nodes.values) {
+        if (n.x < minX) minX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y > maxY) maxY = n.y;
+      }
+    }
+    final spanX = (maxX - minX).abs() < 1.0 ? 100.0 : (maxX - minX);
+    final spanY = (maxY - minY).abs() < 1.0 ? 100.0 : (maxY - minY);
+    final mapAspectRatio = spanX / spanY;
+
 
     // Theme colors
     const maroon = Color(0xFF4B0A0A);
@@ -306,18 +328,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     scaleEnabled: true,
                     minScale: 0.3,
                     maxScale: 5.0,
-                    boundaryMargin: const EdgeInsets.all(200),
+                    boundaryMargin: const EdgeInsets.all(double.infinity),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
+                        final viewHeight = constraints.maxHeight;
+                        // Size the canvas based on the map's aspect ratio
+                        final mapCanvasHeight = viewHeight;
+                        final mapCanvasWidth = mapCanvasHeight * mapAspectRatio;
+
                         return CustomPaint(
-                          size: Size(
-                            constraints.maxWidth,
-                            constraints.maxHeight,
-                          ),
+                          size: Size(mapCanvasWidth, mapCanvasHeight),
                           painter: MapPainter(
                             nodes: nodes,
                             edges: edges,
-                            route: currentPath,
+                            route: currentPath.map((s) => s.nodeId).toList(),
                             start: currentNodeId,
                             end: destinationNodeId,
                           ),
